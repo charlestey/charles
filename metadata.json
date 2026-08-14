@@ -1,6 +1,6 @@
 {
   "name": "档口肉干面包店财务助手",
-  "description": "档口肉干面包店智能财务助手，支持手写账本照片AI识别、日常数据计算、单品成本与毛利对照及月固定租金扣除统计。",
+  "description": "档口肉干面包店智能财务助手，支持多张多页手写账本AI拍照综合识别、自定义增删单品与改价、固定与变动成本配置、盈亏平衡点 (BEP) 实时测算及月租回收进度统计。",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

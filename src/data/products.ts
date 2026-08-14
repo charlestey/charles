@@ -1,6 +1,6 @@
-import { Product } from '../types';
+import { Product, CostStructure } from '../types';
 
-export const PRODUCTS: Product[] = [
+export const INITIAL_PRODUCTS: Product[] = [
   {
     id: 1,
     code: '1号',
@@ -84,4 +84,18 @@ export const PRODUCTS: Product[] = [
   },
 ];
 
+// Alias for backwards compatibility
+export const PRODUCTS = INITIAL_PRODUCTS;
+
 export const DEFAULT_FIXED_RENT = 1450; // RM 1,450 / 月
+
+export const DEFAULT_COST_STRUCTURE: CostStructure = {
+  rentMonthly: 1450, // 档口租金 RM 1,450 / 月
+  laborMonthly: 0, // 人工固定工资 RM 0 / 月
+  utilitiesMonthly: 0, // 水电杂费 RM 0 / 月
+  otherFixedMonthly: 0, // 其他固定开销 RM 0 / 月
+  daysInMonth: 30, // 每月 30 天
+  packagingPerUnit: 0, // 单粒包装袋耗材 (RM/粒)
+  miscVariablePerUnit: 0, // 单粒其他损耗/调味 (RM/粒)
+  commissionRatePercent: 0, // 平台抽成 (0%)
+};

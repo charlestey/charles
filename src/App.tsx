@@ -4,7 +4,16 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { Camera, MessageSquareText, Calculator, History, Sparkles, CheckCircle2, ChevronDown, Store, Receipt } from 'lucide-react';
+import {
+  Camera,
+  MessageSquareText,
+  Calculator,
+  Store,
+  Receipt,
+  Scale,
+  Settings,
+  PlusCircle,
+} from 'lucide-react';
 import { Header } from './components/Header';
 import { PriceTableModal } from './components/PriceTableModal';
 import { PhotoLedgerInput } from './components/PhotoLedgerInput';
@@ -12,9 +21,9 @@ import { TextInput } from './components/TextInput';
 import { QuickCounterGrid } from './components/QuickCounterGrid';
 import { ReportView } from './components/ReportView';
 import { HistoryView } from './components/HistoryView';
-import { PRODUCTS, DEFAULT_FIXED_RENT } from './data/products';
+import { INITIAL_PRODUCTS, DEFAULT_COST_STRUCTURE } from './data/products';
 import { calculateDailySales } from './utils/calculator';
-import { AiParseResponse, DailyRecord, Product } from './types';
+import { AiParseResponse, DailyRecord, Product, CostStructure } from './types';
 
 export default function App() {
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -36,23 +45,35 @@ export default function App() {
   // Custom products state (persisted in localStorage)
   const [products, setProducts] = useState<Product[]>(() => {
     try {
-      const saved = localStorage.getItem('bakery_products_custom');
-      return saved ? JSON.parse(saved) : PRODUCTS;
+      const saved = localStorage.getItem('bakery_products_v2') || localStorage.getItem('bakery_products_custom');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+      return INITIAL_PRODUCTS;
     } catch {
-      return PRODUCTS;
+      return INITIAL_PRODUCTS;
     }
   });
 
-  // Fixed rent state (persisted in localStorage)
-  const [fixedRent, setFixedRent] = useState<number>(() => {
-    const saved = localStorage.getItem('bakery_fixed_rent');
-    return saved ? Number(saved) || DEFAULT_FIXED_RENT : DEFAULT_FIXED_RENT;
-  });
-
-  // Days in month state (persisted in localStorage)
-  const [daysInMonth, setDaysInMonth] = useState<number>(() => {
-    const saved = localStorage.getItem('bakery_days_in_month');
-    return saved ? Number(saved) || 30 : 30;
+  // Cost structure state (persisted in localStorage)
+  const [costStructure, setCostStructure] = useState<CostStructure>(() => {
+    try {
+      const saved = localStorage.getItem('bakery_cost_structure_v2');
+      if (saved) {
+        return JSON.parse(saved);
+      }
+      // Migrate legacy fixed rent if available
+      const legacyRent = localStorage.getItem('bakery_fixed_rent');
+      const legacyDays = localStorage.getItem('bakery_days_in_month');
+      return {
+        ...DEFAULT_COST_STRUCTURE,
+        rentMonthly: legacyRent ? Number(legacyRent) || DEFAULT_COST_STRUCTURE.rentMonthly : DEFAULT_COST_STRUCTURE.rentMonthly,
+        daysInMonth: legacyDays ? Number(legacyDays) || DEFAULT_COST_STRUCTURE.daysInMonth : DEFAULT_COST_STRUCTURE.daysInMonth,
+      };
+    } catch {
+      return DEFAULT_COST_STRUCTURE;
+    }
   });
 
   // Input Tab state: 'photo' | 'text' | 'counter'
@@ -62,9 +83,11 @@ export default function App() {
   const [isPriceTableOpen, setIsPriceTableOpen] = useState(false);
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [aiExplanation, setAiExplanation] = useState<string | undefined>(
-    '默认示例：已为您自动载入一笔典型销售记录数据，方便您快速测试报告算报格式。'
+    '默认示例：已为您自动载入一笔典型销售记录数据，方便您快速测试报表算报与盈亏平衡点 (BEP) 追踪。'
   );
-  const [aiRawText, setAiRawText] = useState<string | undefined>('1号15, 2号20, 3号12, 4号7, 5号10, 6号4, 7号5, 8号3, 9号11');
+  const [aiRawText, setAiRawText] = useState<string | undefined>(
+    '1号15, 2号20, 3号12, 4号7, 5号10, 6号4, 7号5, 8号3, 9号11'
+  );
 
   // Daily records list (persisted in localStorage)
   const [records, setRecords] = useState<DailyRecord[]>(() => {
@@ -78,21 +101,45 @@ export default function App() {
 
   // Save products to localStorage
   useEffect(() => {
-    localStorage.setItem('bakery_products_custom', JSON.stringify(products));
+    localStorage.setItem('bakery_products_v2', JSON.stringify(products));
   }, [products]);
 
-  // Save fixedRent to localStorage
+  // Save costStructure to localStorage
   useEffect(() => {
-    localStorage.setItem('bakery_fixed_rent', String(fixedRent));
-  }, [fixedRent]);
+    localStorage.setItem('bakery_cost_structure_v2', JSON.stringify(costStructure));
+  }, [costStructure]);
 
-  // Save daysInMonth to localStorage
+  // Save records to localStorage
   useEffect(() => {
-    localStorage.setItem('bakery_days_in_month', String(daysInMonth));
-  }, [daysInMonth]);
+    localStorage.setItem('bakery_daily_records', JSON.stringify(records));
+  }, [records]);
 
-  // Update product fields (price, cost, name)
-  const handleUpdateProduct = (id: number, field: 'price' | 'cost' | 'name', value: number | string) => {
+  // Product CRUD
+  const handleAddProduct = (newProd: Omit<Product, 'id'>) => {
+    const nextId = products.length > 0 ? Math.max(...products.map((p) => p.id)) + 1 : 1;
+    const item: Product = {
+      ...newProd,
+      id: nextId,
+    };
+    setProducts((prev) => [...prev, item]);
+    // Initialize sales count for new product
+    setSales((prev) => ({ ...prev, [nextId]: 0 }));
+  };
+
+  const handleDeleteProduct = (id: number) => {
+    setProducts((prev) => prev.filter((p) => p.id !== id));
+    setSales((prev) => {
+      const copy = { ...prev };
+      delete copy[id];
+      return copy;
+    });
+  };
+
+  const handleUpdateProduct = (
+    id: number,
+    field: 'price' | 'cost' | 'name' | 'code',
+    value: number | string
+  ) => {
     setProducts((prev) =>
       prev.map((p) => {
         if (p.id === id) {
@@ -100,8 +147,8 @@ export default function App() {
           const price = typeof updated.price === 'number' ? updated.price : parseFloat(updated.price as any) || 0;
           const cost = typeof updated.cost === 'number' ? updated.cost : parseFloat(updated.cost as any) || 0;
           updated.profit = Math.round((price - cost) * 100) / 100;
-          if (field === 'name') {
-            updated.fullName = `${p.code} ${value}`;
+          if (field === 'name' || field === 'code') {
+            updated.fullName = `${updated.code || `${p.id}号`} ${updated.name}`;
           }
           return updated;
         }
@@ -110,20 +157,29 @@ export default function App() {
     );
   };
 
-  // Reset products to default
   const handleResetProducts = () => {
-    if (window.confirm('确认重置恢复为系统默认的大马档口售价与成本数据吗？')) {
-      setProducts(PRODUCTS);
+    if (window.confirm('确认重置恢复为系统初始 9 大单品菜单数据吗？')) {
+      setProducts(INITIAL_PRODUCTS);
+      localStorage.removeItem('bakery_products_v2');
       localStorage.removeItem('bakery_products_custom');
     }
   };
 
-  // Save records to localStorage
-  useEffect(() => {
-    localStorage.setItem('bakery_daily_records', JSON.stringify(records));
-  }, [records]);
+  const handleUpdateCostStructure = (updates: Partial<CostStructure>) => {
+    setCostStructure((prev) => ({
+      ...prev,
+      ...updates,
+    }));
+  };
 
-  // Handle AI parse result (from photo or text)
+  const handleResetCostStructure = () => {
+    if (window.confirm('确认恢复默认成本与租金配置吗？')) {
+      setCostStructure(DEFAULT_COST_STRUCTURE);
+      localStorage.removeItem('bakery_cost_structure_v2');
+    }
+  };
+
+  // Handle AI parse result (from multiple photos or text)
   const handleAiParsed = (res: AiParseResponse) => {
     if (res.itemCounts) {
       setSales(res.itemCounts);
@@ -163,8 +219,8 @@ export default function App() {
     setAiRawText(undefined);
   };
 
-  // Perform calculations
-  const calculationResult = calculateDailySales(sales, products, fixedRent, daysInMonth);
+  // Perform full calculations including BEP
+  const calculationResult = calculateDailySales(sales, products, costStructure);
 
   // Save record for current date
   const handleSaveRecord = () => {
@@ -217,22 +273,24 @@ export default function App() {
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-bold text-white">
-                欢迎使用档口肉干面包财务助手！
+                档口肉干面包店智能财务助手
               </h2>
               <p className="text-xs text-amber-200/90 mt-0.5 leading-relaxed">
-                您可以：① <strong className="text-amber-300">拍下妈妈的手写账本</strong>，让 AI 自动识别“正”字与数量；② <strong className="text-amber-300">粘贴文字消息</strong> 解析；或 ③ <strong className="text-amber-300">手动快速点算</strong>。
+                ① <strong className="text-amber-300">多张手写账本AI拍照识别</strong>（支持多页/正反面/早晚市自动累加）；② <strong className="text-amber-300">自定义单品增删与改价</strong>；③ <strong className="text-amber-300">固定/变动成本与盈亏平衡点 (BEP) 精算</strong>。
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setIsPriceTableOpen(true)}
-            className="px-3.5 py-2 bg-amber-700 hover:bg-amber-600 text-amber-100 rounded-xl text-xs font-semibold shrink-0 transition-colors flex items-center gap-1.5 cursor-pointer border border-amber-600/80 shadow-xs"
-          >
-            <Receipt className="w-4 h-4 text-amber-300" />
-            <span>查看 9 大单品成本对照表</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsPriceTableOpen(true)}
+              className="px-3.5 py-2 bg-amber-700 hover:bg-amber-600 text-amber-100 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer border border-amber-600/80 shadow-xs"
+            >
+              <Receipt className="w-4 h-4 text-amber-300" />
+              <span>单品管理与成本设置 ({products.length}款)</span>
+            </button>
+          </div>
         </div>
 
         {/* Input Selector Tabs */}
@@ -247,7 +305,7 @@ export default function App() {
             }`}
           >
             <Camera className="w-4 h-4 text-amber-300" />
-            <span>📷 拍照识别手写账本</span>
+            <span>📷 拍照识别（支持多张多页账本）</span>
           </button>
 
           <button
@@ -273,13 +331,14 @@ export default function App() {
             }`}
           >
             <Calculator className="w-4 h-4 text-amber-300" />
-            <span>🔢 快捷加减点算</span>
+            <span>🔢 快捷加减盘点 ({products.length} 款)</span>
           </button>
         </div>
 
         {/* Tab Content */}
         {activeInputTab === 'photo' && (
           <PhotoLedgerInput
+            products={products}
             onParsed={handleAiParsed}
             isLoading={isAiLoading}
             setIsLoading={setIsAiLoading}
@@ -288,6 +347,7 @@ export default function App() {
 
         {activeInputTab === 'text' && (
           <TextInput
+            products={products}
             onParsed={handleAiParsed}
             isLoading={isAiLoading}
             setIsLoading={setIsAiLoading}
@@ -301,10 +361,11 @@ export default function App() {
             onUpdateQuantity={handleUpdateQuantity}
             onClearAll={handleClearAll}
             onQuickPresetFill={handleQuickPresetFill}
+            onOpenAddProductModal={() => setIsPriceTableOpen(true)}
           />
         )}
 
-        {/* Generated Report Section */}
+        {/* Generated Report Section with BEP */}
         <div id="report-section">
           <ReportView
             result={calculationResult}
@@ -313,6 +374,7 @@ export default function App() {
             isSaved={isSavedForSelectedDate}
             aiExplanation={aiExplanation}
             aiRawText={aiRawText}
+            onOpenCostConfig={() => setIsPriceTableOpen(true)}
           />
         </div>
 
@@ -321,21 +383,23 @@ export default function App() {
           records={records}
           onDeleteRecord={handleDeleteRecord}
           onClearAllHistory={handleClearAllHistory}
-          fixedRent={fixedRent}
+          fixedRent={costStructure.rentMonthly}
         />
       </main>
 
-      {/* Price Table Modal */}
+      {/* Price Table, Dynamic Products CRUD & BEP Modal */}
       <PriceTableModal
         isOpen={isPriceTableOpen}
         onClose={() => setIsPriceTableOpen(false)}
         products={products}
+        onAddProduct={handleAddProduct}
+        onDeleteProduct={handleDeleteProduct}
         onUpdateProduct={handleUpdateProduct}
         onResetProducts={handleResetProducts}
-        fixedRent={fixedRent}
-        onUpdateFixedRent={setFixedRent}
-        daysInMonth={daysInMonth}
-        onUpdateDaysInMonth={setDaysInMonth}
+        costStructure={costStructure}
+        onUpdateCostStructure={handleUpdateCostStructure}
+        onResetCostStructure={handleResetCostStructure}
+        breakEven={calculationResult.breakEven}
       />
     </div>
   );

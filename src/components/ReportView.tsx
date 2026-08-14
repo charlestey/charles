@@ -1,5 +1,18 @@
 import React, { useState } from 'react';
-import { Copy, Check, Save, Share2, Sparkles, TrendingUp, DollarSign, Calendar, Info } from 'lucide-react';
+import {
+  Copy,
+  Check,
+  Save,
+  Sparkles,
+  DollarSign,
+  Info,
+  Scale,
+  CheckCircle2,
+  AlertTriangle,
+  ArrowUpRight,
+  TrendingUp,
+  Percent,
+} from 'lucide-react';
 import { CalculationResult } from '../types';
 import { generateMarkdownReport } from '../utils/calculator';
 
@@ -10,6 +23,7 @@ interface ReportViewProps {
   isSaved: boolean;
   aiExplanation?: string;
   aiRawText?: string;
+  onOpenCostConfig: () => void;
 }
 
 export const ReportView: React.FC<ReportViewProps> = ({
@@ -19,6 +33,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
   isSaved,
   aiExplanation,
   aiRawText,
+  onOpenCostConfig,
 }) => {
   const [copied, setCopied] = useState(false);
   const [rentDeductionMode, setRentDeductionMode] = useState<'dailyShare' | 'fullMonth'>('dailyShare');
@@ -32,6 +47,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
   };
 
   const activeItems = result.details.filter((item) => item.quantity > 0);
+  const bep = result.breakEven;
 
   return (
     <div className="bg-white rounded-2xl border border-amber-200/90 shadow-md overflow-hidden space-y-0">
@@ -42,10 +58,10 @@ export const ReportView: React.FC<ReportViewProps> = ({
             <span className="px-2.5 py-0.5 rounded-md bg-amber-800 text-amber-200 text-xs font-bold border border-amber-700">
               {selectedDate}
             </span>
-            <h2 className="text-lg font-bold text-white">档口财务结算与利润报告</h2>
+            <h2 className="text-lg font-bold text-white">档口财务结算与盈亏平衡分析</h2>
           </div>
           <p className="text-xs text-amber-200/90 mt-1">
-            自动匹配 9 大经典单品成本利润计算标准 · 固定成本扣除核算
+            多单品成本毛利拆解 · 固定与变动成本精算 · 盈亏平衡点 (BEP) 实时追踪
           </p>
         </div>
 
@@ -82,7 +98,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
         <div className="bg-amber-50/80 border-b border-amber-200 p-4 text-xs text-amber-950 space-y-1">
           <div className="flex items-center gap-1.5 font-bold text-amber-900">
             <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>AI 识别解读说明：</span>
+            <span>AI 多图综合识别解读说明：</span>
           </div>
           <p className="text-slate-700 leading-relaxed pl-5.5">{aiExplanation}</p>
           {aiRawText && (
@@ -105,7 +121,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
               今日销售明细表
             </h3>
             <span className="text-xs text-slate-500">
-              计入单品项目: <strong className="text-slate-800">{activeItems.length}</strong> 种
+              计入有销量单品: <strong className="text-slate-800">{activeItems.length}</strong> 种
             </span>
           </div>
 
@@ -115,6 +131,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
                 <tr>
                   <th className="py-3 px-4">种类</th>
                   <th className="py-3 px-4 text-center">售出数量（粒）</th>
+                  <th className="py-3 px-4 text-right">单粒售价 / 成本</th>
                   <th className="py-3 px-4 text-right">销售额（RM）</th>
                   <th className="py-3 px-4 text-right">毛利润（RM）</th>
                 </tr>
@@ -131,6 +148,11 @@ export const ReportView: React.FC<ReportViewProps> = ({
                           {item.quantity}
                         </span>
                       </td>
+                      <td className="py-3 px-4 text-right text-xs text-slate-500">
+                        <span>RM {item.price.toFixed(2)}</span>
+                        <span className="text-slate-300 mx-1">/</span>
+                        <span>RM {item.cost.toFixed(2)}</span>
+                      </td>
                       <td className="py-3 px-4 text-right font-medium text-slate-900">
                         RM {item.revenue.toFixed(2)}
                       </td>
@@ -141,8 +163,8 @@ export const ReportView: React.FC<ReportViewProps> = ({
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={4} className="py-6 text-center text-slate-400 text-xs">
-                      尚未输入销量数据，请在上方选择图片、粘贴文字或点击盘点数量
+                    <td colSpan={5} className="py-6 text-center text-slate-400 text-xs">
+                      尚未输入销量数据，请在上方上传照片、粘贴文字或点击盘点面板录入
                     </td>
                   </tr>
                 )}
@@ -191,14 +213,130 @@ export const ReportView: React.FC<ReportViewProps> = ({
           </div>
         </div>
 
-        {/* Section 3: 本月累计趋势提醒（按固定成本 RM 1,450 计算） */}
+        {/* Section 3: 盈亏平衡点 (BEP) 达成指示看板 */}
         <div className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-800 text-xs font-bold flex items-center justify-center">
                 3
               </span>
-              本月累计趋势提醒（按固定成本 RM {result.fixedRentMonthly.toLocaleString()} 计算）
+              盈亏平衡点 (Break-Even Point) 达成追踪
+            </h3>
+            <button
+              type="button"
+              onClick={onOpenCostConfig}
+              className="text-xs text-amber-800 hover:text-amber-950 font-semibold flex items-center gap-1 cursor-pointer self-start sm:self-auto underline"
+            >
+              修改固定与变动成本配置
+            </button>
+          </div>
+
+          <div className="border border-slate-200 rounded-2xl p-4 sm:p-5 bg-slate-50 space-y-4">
+            {/* Status Highlight Banner */}
+            <div
+              className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                bep.isBreakEvenReached
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                  : 'bg-amber-50 border-amber-300 text-amber-900'
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                {bep.isBreakEvenReached ? (
+                  <div className="w-8 h-8 rounded-full bg-emerald-200 text-emerald-800 flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-5 h-5" />
+                  </div>
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-amber-200 text-amber-800 flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-5 h-5" />
+                  </div>
+                )}
+                <div>
+                  <div className="font-extrabold text-sm flex items-center gap-2">
+                    <span>
+                      {bep.isBreakEvenReached
+                        ? '🎉 今日已成功突破盈亏平衡点（已实现盈利）'
+                        : '⚠️ 今日尚未达到盈亏平衡点（仍处于保本阶段）'}
+                    </span>
+                  </div>
+                  <p className="text-xs opacity-90 mt-0.5">
+                    {bep.isBreakEvenReached
+                      ? `已超出保本线 +${bep.marginOfSafetyUnits} 粒，安全边际营业额 +RM ${bep.marginOfSafetyRevenue.toFixed(2)}`
+                      : `距离保本还差 ${bep.shortfallUnits} 粒，或营业额缺口 RM ${bep.shortfallRevenue.toFixed(2)}`}
+                  </p>
+                </div>
+              </div>
+
+              <div className="text-right shrink-0">
+                <span className="text-xs text-slate-500 font-medium">达成率: </span>
+                <span
+                  className={`text-xl font-black ${
+                    bep.isBreakEvenReached ? 'text-emerald-700' : 'text-amber-800'
+                  }`}
+                >
+                  {bep.progressPercent}%
+                </span>
+              </div>
+            </div>
+
+            {/* Visual Progress Bar */}
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-xs font-semibold text-slate-700">
+                <span>今日销量: {result.totalQuantity} 粒</span>
+                <span>每日保本目标: {bep.dailyBreakEvenUnits} 粒 / 天</span>
+              </div>
+              <div className="w-full bg-slate-200 rounded-full h-3.5 overflow-hidden flex">
+                <div
+                  className={`h-full transition-all duration-500 rounded-full ${
+                    bep.isBreakEvenReached
+                      ? 'bg-gradient-to-r from-amber-500 to-emerald-500'
+                      : 'bg-amber-500'
+                  }`}
+                  style={{ width: `${Math.min(100, bep.progressPercent)}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Grid of Key BEP Metrics */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+              <div className="p-3 bg-white border border-slate-200 rounded-xl">
+                <span className="text-slate-500">每日总固定成本</span>
+                <div className="font-bold text-slate-900 mt-1">
+                  RM {bep.dailyFixedCost.toFixed(2)} / 天
+                </div>
+              </div>
+
+              <div className="p-3 bg-white border border-slate-200 rounded-xl">
+                <span className="text-slate-500">每日保本营业额</span>
+                <div className="font-bold text-slate-900 mt-1">
+                  RM {bep.dailyBreakEvenRevenue.toFixed(2)} / 天
+                </div>
+              </div>
+
+              <div className="p-3 bg-white border border-slate-200 rounded-xl">
+                <span className="text-slate-500">单位贡献毛利 (CM)</span>
+                <div className="font-bold text-emerald-700 mt-1">
+                  +RM {bep.unitContributionMargin.toFixed(2)} / 粒
+                </div>
+              </div>
+
+              <div className="p-3 bg-white border border-slate-200 rounded-xl">
+                <span className="text-slate-500">全月保本总目标</span>
+                <div className="font-bold text-amber-900 mt-1">
+                  {bep.monthlyBreakEvenUnits} 粒 / 月 (RM {bep.monthlyFixedCost.toLocaleString()})
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 4: 本月累计趋势提醒 */}
+        <div className="space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-800 text-xs font-bold flex items-center justify-center">
+                4
+              </span>
+              本月累计趋势与固定成本扣除（月固定成本 RM {bep.monthlyFixedCost.toLocaleString()}）
             </h3>
 
             {/* Rent mode toggle */}
@@ -212,7 +350,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                分摊日均租金 (RM {(result.fixedRentMonthly / 30).toFixed(2)}/天)
+                分摊日均固定成本 (RM {result.dailyTotalFixedCost.toFixed(2)}/天)
               </button>
               <button
                 type="button"
@@ -223,7 +361,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                扣除整月总租金 (RM {result.fixedRentMonthly})
+                扣除整月总固定成本 (RM {bep.monthlyFixedCost.toLocaleString()})
               </button>
             </div>
           </div>
@@ -233,17 +371,24 @@ export const ReportView: React.FC<ReportViewProps> = ({
               <div className="flex items-center gap-2 text-amber-200 text-xs font-semibold">
                 <DollarSign className="w-4 h-4 text-amber-400" />
                 <span>
-                  扣除固定租金后，今日实际净赚：
+                  扣除固定成本后，今日实际净赚：
                 </span>
               </div>
               <div className="flex items-baseline gap-1">
                 <span className="text-xs text-amber-300 font-bold">RM</span>
-                <span className={`text-3xl font-black ${
-                  (rentDeductionMode === 'dailyShare' ? result.netProfitTodayDailyRent : result.netProfitTodayFullRent) >= 0
-                    ? 'text-amber-300'
-                    : 'text-rose-400'
-                }`}>
-                  {(rentDeductionMode === 'dailyShare' ? result.netProfitTodayDailyRent : result.netProfitTodayFullRent).toFixed(2)}
+                <span
+                  className={`text-3xl font-black ${
+                    (rentDeductionMode === 'dailyShare'
+                      ? result.netProfitTodayDailyRent
+                      : result.netProfitTodayFullRent) >= 0
+                      ? 'text-amber-300'
+                      : 'text-rose-400'
+                  }`}
+                >
+                  {(rentDeductionMode === 'dailyShare'
+                    ? result.netProfitTodayDailyRent
+                    : result.netProfitTodayFullRent
+                  ).toFixed(2)}
                 </span>
               </div>
             </div>
@@ -253,22 +398,24 @@ export const ReportView: React.FC<ReportViewProps> = ({
               <div>
                 {rentDeductionMode === 'dailyShare' ? (
                   <p>
-                    以固定月租 RM {result.fixedRentMonthly} 按30天折算（日均分摊租金 RM {result.fixedRentDailyShare.toFixed(2)}）：<br />
-                    今日毛利 RM {result.totalGrossProfit.toFixed(2)} - 日均租金 RM {result.fixedRentDailyShare.toFixed(2)} = 净赚{' '}
-                    <strong className="text-amber-300 font-bold">RM {result.netProfitTodayDailyRent.toFixed(2)}</strong>。
+                    月度固定成本总计 RM {bep.monthlyFixedCost.toLocaleString()}（按{result.costStructure.daysInMonth}天分摊，日均成本 RM {result.dailyTotalFixedCost.toFixed(2)}）：<br />
+                    今日毛利 RM {result.totalGrossProfit.toFixed(2)} - 日均固定成本 RM {result.dailyTotalFixedCost.toFixed(2)} = 今日实际净赚{' '}
+                    <strong className="text-amber-300 font-bold">
+                      RM {result.netProfitTodayDailyRent.toFixed(2)}
+                    </strong>。
                   </p>
                 ) : (
                   <p>
-                    若将今日毛利 RM {result.totalGrossProfit.toFixed(2)} 直接扣除本月全额固定租金 RM {result.fixedRentMonthly.toFixed(2)}：<br />
-                    目前租金覆盖缺口为{' '}
+                    若将今日毛利 RM {result.totalGrossProfit.toFixed(2)} 一次性抵扣全月总固定成本 RM {bep.monthlyFixedCost.toLocaleString()}：<br />
+                    目前全月固定成本覆盖缺口为{' '}
                     <strong className="text-rose-300 font-bold">
-                      RM {Math.max(0, result.fixedRentMonthly - result.totalGrossProfit).toFixed(2)}
+                      RM {Math.max(0, bep.monthlyFixedCost - result.totalGrossProfit).toFixed(2)}
                     </strong>
-                    ，再卖出约{' '}
+                    ，全月只要累计卖过{' '}
                     <strong className="text-amber-300 font-bold">
-                      {Math.ceil(Math.max(0, result.fixedRentMonthly - result.totalGrossProfit) / 4.5)} 粒
+                      {bep.monthlyBreakEvenUnits} 粒
                     </strong>{' '}
-                    核心产品即可完全打平全月租金！
+                    即可完全收回全月固定开销！
                   </p>
                 )}
               </div>
@@ -279,7 +426,9 @@ export const ReportView: React.FC<ReportViewProps> = ({
         {/* Text Markdown Box for Copying */}
         <div className="space-y-2 pt-2 border-t border-slate-200">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-700">格式化文本输出（可直接发送微信/WhatsApp）：</span>
+            <span className="text-xs font-bold text-slate-700">
+              格式化文本输出（含盈亏平衡分析，可直接复制发送）：
+            </span>
             <button
               type="button"
               onClick={handleCopyMarkdown}

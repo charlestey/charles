@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
 import { MessageSquareText, Sparkles, AlertCircle, RefreshCw } from 'lucide-react';
-import { AiParseResponse } from '../types';
+import { AiParseResponse, Product } from '../types';
 
 interface TextInputProps {
+  products: Product[];
   onParsed: (result: AiParseResponse) => void;
   isLoading: boolean;
   setIsLoading: (loading: boolean) => void;
 }
 
 export const TextInput: React.FC<TextInputProps> = ({
+  products,
   onParsed,
   isLoading,
   setIsLoading,
@@ -19,7 +21,7 @@ export const TextInput: React.FC<TextInputProps> = ({
   const sampleTexts = [
     '1号15个，2号20个，3号12个，4号7个，5号10个，7号5，8号3，9号11',
     '今天档口销售：健康配套 10粒，肉干肉丝 18，肉干肉丝蛋 8，热狗蛋 5，火腿蛋 12，乌达 15粒',
-    '1号健康10、2号25、3号肉干蛋12、6号热狗火腿6、8号至尊4、9号otak 10',
+    '早市：1号 10、2号 15、3号 8；晚市：1号 5、2号 10、8号至尊 4、9号乌达 10',
   ];
 
   const handleAnalyzeText = async () => {
@@ -37,6 +39,7 @@ export const TextInput: React.FC<TextInputProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           textInput: textValue,
+          products,
         }),
       });
 
