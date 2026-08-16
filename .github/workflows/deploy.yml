@@ -99,7 +99,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: ${{ secrets.RENDER_SERVICE_URL }}
+      url: https://charles-1-05gq.onrender.com
     steps:
       - name: Trigger Render Deploy
         env:
@@ -112,4 +112,5 @@ jobs:
           fi
           echo "🚀 Triggering Render deployment..."
           curl -sf -X GET "$RENDER_HOOK"
-          echo "✅ Deploy triggered! App URL: ${{ secrets.RENDER_SERVICE_URL }}"
+          echo "✅ Deploy triggered! https://charles-1-05gq.onrender.com"
+
