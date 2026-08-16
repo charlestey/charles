@@ -3,17 +3,21 @@ import { Camera, Upload, Sparkles, AlertCircle, RefreshCw, CheckCircle2, Plus, T
 import { AiParseResponse, Product, UploadedImage } from '../types';
 
 interface PhotoLedgerInputProps {
-  products: Product[];
+  products?: Product[];
   onParsed: (result: AiParseResponse) => void;
   isLoading: boolean;
   setIsLoading: (loading: boolean) => void;
+  apiKey?: string;
+  onOpenApiKeyModal?: () => void;
 }
 
 export const PhotoLedgerInput: React.FC<PhotoLedgerInputProps> = ({
-  products,
+  products = [],
   onParsed,
   isLoading,
   setIsLoading,
+  apiKey,
+  onOpenApiKeyModal,
 }) => {
   const [images, setImages] = useState<UploadedImage[]>([]);
   const [extraText, setExtraText] = useState<string>('');
@@ -228,13 +232,18 @@ export const PhotoLedgerInput: React.FC<PhotoLedgerInputProps> = ({
         mimeType: img.mimeType,
       }));
 
+      const keyToSend = apiKey || localStorage.getItem('gemini_api_key') || '';
       const res = await fetch('/api/parse-ledger', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-gemini-api-key': keyToSend,
+        },
         body: JSON.stringify({
           images: payloadImages,
           textInput: extraText,
           products,
+          apiKey: keyToSend,
         }),
       });
 
@@ -430,9 +439,23 @@ export const PhotoLedgerInput: React.FC<PhotoLedgerInputProps> = ({
 
       {/* Error display */}
       {errorMessage && (
-        <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
-          <span>{errorMessage}</span>
+        <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 space-y-2">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 mt-0.5" />
+            <span className="leading-relaxed">{errorMessage}</span>
+          </div>
+          {(errorMessage.includes('GEMINI_API_KEY') || errorMessage.includes('API Key') || errorMessage.includes('API 金钥')) && onOpenApiKeyModal && (
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={onOpenApiKeyModal}
+                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-bold text-xs shadow-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                點此填入 / 設定 Gemini API Key
+              </button>
+            </div>
+          )}
         </div>
       )}
 

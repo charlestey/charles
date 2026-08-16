@@ -1,0 +1,111 @@
+name: CI & Deployment Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  # ==========================================
+  # 1. 程式碼檢查與打包建置
+  # ==========================================
+  build-and-test:
+    name: Lint, Test & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: TypeScript Type Check & Lint
+        run: npm run lint
+
+      - name: Build Fullstack Application
+        run: npm run build
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-artifacts
+          path: dist/
+          retention-days: 7
+
+  # ==========================================
+  # 2. 自動打包並推送 Docker Image 至 GitHub Container Registry (GHCR)
+  # ==========================================
+  deploy-container:
+    name: Build & Push Docker Image
+    needs: build-and-test
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short
+
+      - name: Build and Push Docker Image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ==========================================
+  # 3. 雲端平台自動部署 (選填：Render / Railway / Webhook)
+  # 若有在 GitHub Secrets 設定 DEPLOY_WEBHOOK_URL 則會自動觸發
+  # ==========================================
+  trigger-cloud-deploy:
+    name: Trigger Cloud Deploy (Optional)
+    needs: deploy-container
+    if: always() && needs.deploy-container.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Webhook Deploy
+        if: env.DEPLOY_WEBHOOK != ''
+        env:
+          DEPLOY_WEBHOOK: ${{ secrets.DEPLOY_WEBHOOK_URL }}
+        run: |
+          echo "Triggering cloud deployment webhook..."
+          curl -X POST "$DEPLOY_WEBHOOK"

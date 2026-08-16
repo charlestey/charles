@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Header } from './components/Header';
 import { PriceTableModal } from './components/PriceTableModal';
+import { ApiKeyModal } from './components/ApiKeyModal';
 import { PhotoLedgerInput } from './components/PhotoLedgerInput';
 import { TextInput } from './components/TextInput';
 import { QuickCounterGrid } from './components/QuickCounterGrid';
@@ -81,6 +82,27 @@ export default function App() {
 
   // UI state
   const [isPriceTableOpen, setIsPriceTableOpen] = useState(false);
+  const [isApiKeyModalOpen, setIsApiKeyModalOpen] = useState(false);
+  const [apiKey, setApiKey] = useState<string>(() => {
+    try {
+      return localStorage.getItem('gemini_api_key') || '';
+    } catch {
+      return '';
+    }
+  });
+
+  const handleSaveApiKey = (newKey: string) => {
+    setApiKey(newKey);
+    try {
+      if (newKey) {
+        localStorage.setItem('gemini_api_key', newKey);
+      } else {
+        localStorage.removeItem('gemini_api_key');
+      }
+    } catch (e) {
+      console.error('Failed to save API key to localStorage', e);
+    }
+  };
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [aiExplanation, setAiExplanation] = useState<string | undefined>(
     '默认示例：已为您自动载入一笔典型销售记录数据，方便您快速测试报表算报与盈亏平衡点 (BEP) 追踪。'
@@ -258,6 +280,8 @@ export default function App() {
       <Header
         onOpenPriceTable={() => setIsPriceTableOpen(true)}
         onOpenSettings={() => setIsPriceTableOpen(true)}
+        onOpenApiKeyModal={() => setIsApiKeyModalOpen(true)}
+        hasApiKey={Boolean(apiKey)}
         selectedDate={selectedDate}
         onDateChange={setSelectedDate}
         savedCount={records.length}
@@ -337,21 +361,25 @@ export default function App() {
 
         {/* Tab Content */}
         {activeInputTab === 'photo' && (
-          <PhotoLedgerInput
-            products={products}
-            onParsed={handleAiParsed}
-            isLoading={isAiLoading}
-            setIsLoading={setIsAiLoading}
-          />
+           <PhotoLedgerInput
+             products={products}
+             onParsed={handleAiParsed}
+             isLoading={isAiLoading}
+             setIsLoading={setIsAiLoading}
+             apiKey={apiKey}
+             onOpenApiKeyModal={() => setIsApiKeyModalOpen(true)}
+           />
         )}
 
         {activeInputTab === 'text' && (
-          <TextInput
-            products={products}
-            onParsed={handleAiParsed}
-            isLoading={isAiLoading}
-            setIsLoading={setIsAiLoading}
-          />
+           <TextInput
+             products={products}
+             onParsed={handleAiParsed}
+             isLoading={isAiLoading}
+             setIsLoading={setIsAiLoading}
+             apiKey={apiKey}
+             onOpenApiKeyModal={() => setIsApiKeyModalOpen(true)}
+           />
         )}
 
         {activeInputTab === 'counter' && (
@@ -400,6 +428,14 @@ export default function App() {
         onUpdateCostStructure={handleUpdateCostStructure}
         onResetCostStructure={handleResetCostStructure}
         breakEven={calculationResult.breakEven}
+      />
+
+      {/* Gemini API Key Configuration Modal */}
+      <ApiKeyModal
+        isOpen={isApiKeyModalOpen}
+        onClose={() => setIsApiKeyModalOpen(false)}
+        apiKey={apiKey}
+        onSaveApiKey={handleSaveApiKey}
       />
     </div>
   );

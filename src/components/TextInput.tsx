@@ -7,6 +7,8 @@ interface TextInputProps {
   onParsed: (result: AiParseResponse) => void;
   isLoading: boolean;
   setIsLoading: (loading: boolean) => void;
+  apiKey?: string;
+  onOpenApiKeyModal?: () => void;
 }
 
 export const TextInput: React.FC<TextInputProps> = ({
@@ -14,6 +16,8 @@ export const TextInput: React.FC<TextInputProps> = ({
   onParsed,
   isLoading,
   setIsLoading,
+  apiKey,
+  onOpenApiKeyModal,
 }) => {
   const [textValue, setTextValue] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -34,12 +38,17 @@ export const TextInput: React.FC<TextInputProps> = ({
     setErrorMessage(null);
 
     try {
+      const keyToSend = apiKey || localStorage.getItem('gemini_api_key') || '';
       const res = await fetch('/api/parse-ledger', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-gemini-api-key': keyToSend,
+        },
         body: JSON.stringify({
           textInput: textValue,
           products,
+          apiKey: keyToSend,
         }),
       });
 
@@ -106,9 +115,23 @@ export const TextInput: React.FC<TextInputProps> = ({
 
       {/* Error display */}
       {errorMessage && (
-        <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
-          <span>{errorMessage}</span>
+        <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 space-y-2">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 mt-0.5" />
+            <span className="leading-relaxed">{errorMessage}</span>
+          </div>
+          {(errorMessage.includes('GEMINI_API_KEY') || errorMessage.includes('API Key') || errorMessage.includes('API 金钥')) && onOpenApiKeyModal && (
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={onOpenApiKeyModal}
+                className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-bold text-xs shadow-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                點此填入 / 設定 Gemini API Key
+              </button>
+            </div>
+          )}
         </div>
       )}
 

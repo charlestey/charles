@@ -1,9 +1,11 @@
 import React from 'react';
-import { Store, Receipt, HelpCircle, Calendar, Settings } from 'lucide-react';
+import { Store, Receipt, HelpCircle, Calendar, Settings, Key } from 'lucide-react';
 
 interface HeaderProps {
   onOpenPriceTable: () => void;
   onOpenSettings: () => void;
+  onOpenApiKeyModal?: () => void;
+  hasApiKey?: boolean;
   selectedDate: string;
   onDateChange: (date: string) => void;
   savedCount: number;
@@ -12,6 +14,8 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   onOpenPriceTable,
   onOpenSettings,
+  onOpenApiKeyModal,
+  hasApiKey,
   selectedDate,
   onDateChange,
   savedCount,
@@ -53,6 +57,22 @@ export const Header: React.FC<HeaderProps> = ({
                 className="bg-amber-900/80 border border-amber-700 rounded px-1.5 py-0.5 text-xs font-medium text-amber-100 focus:outline-none focus:ring-1 focus:ring-amber-400"
               />
             </div>
+
+            {/* API Key Button */}
+            {onOpenApiKeyModal && (
+              <button
+                onClick={onOpenApiKeyModal}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors border shadow-xs cursor-pointer ${
+                  hasApiKey
+                    ? 'bg-amber-950/80 hover:bg-amber-900 text-amber-200 border-amber-600/60'
+                    : 'bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold border-amber-400 animate-pulse'
+                }`}
+                title="設定 Google Gemini API Key"
+              >
+                <Key className="w-3.5 h-3.5" />
+                <span>{hasApiKey ? 'API Key 設定' : '填入 API Key'}</span>
+              </button>
+            )}
 
             {/* Price Table Button */}
             <button
