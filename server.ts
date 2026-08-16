@@ -1,8 +1,8 @@
 import "dotenv/config";
 import express from "express";
 import path from "path";
-import { createServer as createViteServer } from "vite";
 import { GoogleGenAI, Type } from "@google/genai";
+
 
 async function startServer() {
   const app = express();
@@ -330,6 +330,7 @@ ${productCatalogList}
 
   // Vite middleware for development vs Static serving in production
   if (process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
