@@ -93,19 +93,26 @@ jobs:
           cache-to: type=gha,mode=max
 
   # ==========================================
-  # 3. 雲端平台自動部署 (選填：Render / Railway / Webhook)
-  # 若有在 GitHub Secrets 設定 DEPLOY_WEBHOOK_URL 則會自動觸發
+  # 3. 雲端平台自動部署 (Render)
   # ==========================================
-  trigger-cloud-deploy:
-    name: Trigger Cloud Deploy (Optional)
+  deploy-render:
+    name: Deploy to Render
     needs: deploy-container
-    if: always() && needs.deploy-container.result == 'success'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
     runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ secrets.RENDER_SERVICE_URL }}
     steps:
-      - name: Trigger Webhook Deploy
-        if: env.DEPLOY_WEBHOOK != ''
+      - name: Trigger Render Deploy
         env:
-          DEPLOY_WEBHOOK: ${{ secrets.DEPLOY_WEBHOOK_URL }}
+          RENDER_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
-          echo "Triggering cloud deployment webhook..."
-          curl -X POST "$DEPLOY_WEBHOOK"
+          if [ -z "$RENDER_HOOK" ]; then
+            echo "⚠️  RENDER_DEPLOY_HOOK_URL not set in GitHub Secrets. Skipping."
+            echo "Please follow the README to add your Render deploy hook."
+            exit 0
+          fi
+          echo "🚀 Triggering Render deployment..."
+          curl -sf -X GET "$RENDER_HOOK"
+          echo "✅ Deploy triggered! App URL: ${{ secrets.RENDER_SERVICE_URL }}"
