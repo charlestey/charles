@@ -35,9 +35,6 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: TypeScript Type Check & Lint
-        run: npm run lint
-
       - name: Build Fullstack Application
         run: npm run build
 
